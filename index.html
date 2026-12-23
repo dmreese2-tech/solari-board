@@ -2,205 +2,80 @@
 <html lang="en">
 <head>
 <meta charset="UTF-8">
-<title>Solari Board Console</title>
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Solari Board · Upstage Systems</title>
+<meta name="description" content="Split-flap departure board that records to video, for airport and station scenes.">
+<meta name="theme-color" content="#0B0E11">
+<link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
+<link rel="stylesheet" href="assets/app.css">
 <style>
   :root{
-    --housing:#161513;
-    --housing-dark:#0c0b0a;
-    --flap:#141414;
-    --flap-edge:#2b2a27;
-    --amber:#ffb545;
-    --amber-dim:#8a5c1f;
-    --panel:#1c1b19;
-    --panel-line:#33312c;
-    --ink:#d8d2c6;
-    --ink-dim:#8a8578;
-    --accent:#3fae6b;
-    --accent-dim:#274a35;
-    --mono: 'Courier New', ui-monospace, SFMono-Regular, Menlo, monospace;
+    /* Board look only. The Appearance panel changes these; the console stays in Upstage colors. */
+    --board-frame-top:#201f1c;
+    --board-frame-bottom:#141311;
+    --board-plate:rgba(255,181,69,0.6);
+    --board-font:'Courier New', ui-monospace, monospace;
   }
-  *{box-sizing:border-box;}
-  body{
-    margin:0;
-    background:var(--housing-dark);
-    color:var(--ink);
-    font-family:var(--mono);
-    padding:20px;
-  }
-  .back-link{
-    position:fixed;
-    top:14px;
-    left:16px;
-    z-index:100;
-    font-size:11px;
-    letter-spacing:0.5px;
-    color:var(--ink-dim);
-    text-decoration:none;
-    background:rgba(20,19,17,0.6);
-    padding:6px 10px;
-    border-radius:4px;
-    border:1px solid var(--panel-line);
-  }
-  .back-link:hover{
-    color:var(--accent);
-    border-color:var(--accent);
-  }
-  .rig{
-    max-width:1040px;
-    margin:0 auto;
-    display:flex;
-    flex-direction:column;
-    gap:18px;
-  }
+  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
+  header.app-header{background:var(--bg-raised);border-bottom:1px solid var(--border)}
+  header.app-header .wrap{display:flex;align-items:center;min-height:72px;gap:12px}
+  header.app-header img{width:56px;height:auto;display:block}
+  header.app-header .title{font-size:20px;line-height:24px}
+  header.app-header a.back{margin-left:auto;color:var(--text-muted);text-decoration:none;font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;min-height:44px;display:inline-flex;align-items:center}
+  header.app-header a.back:hover{color:var(--accent)}
+  .rig{display:flex;flex-direction:column;gap:24px;padding-top:24px;padding-bottom:48px}
   .board-frame{
-    background:linear-gradient(180deg,#201f1c,#141311);
+    background:linear-gradient(180deg,var(--board-frame-top),var(--board-frame-bottom));
     border:1px solid #050504;
     border-radius:6px;
     padding:22px 18px 16px;
-    box-shadow:0 20px 40px rgba(0,0,0,0.5), inset 0 0 0 1px #2a2823;
+    box-shadow:0 20px 40px rgba(0,0,0,0.5), inset 0 0 0 1px rgba(255,255,255,0.06);
+    overflow-x:auto;
   }
   .board-frame .plate{
     text-align:center;
+    font-family:var(--board-font);
     font-size:10px;
     letter-spacing:4px;
-    color:var(--ink-dim);
+    color:var(--board-plate);
     margin-bottom:14px;
     text-transform:uppercase;
   }
-  canvas{
-    display:block;
-    margin:0 auto;
-    border-radius:2px;
-  }
-  .panel{
-    background:var(--panel);
-    border:1px solid var(--panel-line);
-    border-radius:6px;
-    padding:16px 18px;
-  }
-  .panel h2{
-    font-size:11px;
-    letter-spacing:3px;
-    text-transform:uppercase;
-    color:var(--ink-dim);
-    margin:0 0 12px;
-    font-weight:normal;
-  }
-  table.rows{
-    width:100%;
-    border-collapse:collapse;
-    font-size:12px;
-  }
-  table.rows th{
-    text-align:left;
-    color:var(--ink-dim);
-    font-weight:normal;
-    letter-spacing:1px;
-    font-size:10px;
-    padding:4px 6px;
-    border-bottom:1px solid var(--panel-line);
-  }
-  table.rows td{
-    padding:3px 6px;
-  }
-  table.rows input{
-    width:100%;
-    background:#111;
-    border:1px solid #3a382f;
-    color:var(--amber);
-    font-family:var(--mono);
-    font-size:12px;
-    padding:5px 6px;
-    border-radius:3px;
-    text-transform:uppercase;
-  }
-  table.rows input:focus{
-    outline:1px solid var(--accent);
-    border-color:var(--accent);
-  }
-  .controls{
-    display:flex;
-    flex-wrap:wrap;
-    gap:10px;
-    align-items:center;
-    margin-top:14px;
-  }
-  button{
-    font-family:var(--mono);
-    background:var(--accent-dim);
-    color:#c9f0d7;
-    border:1px solid var(--accent);
-    padding:9px 14px;
-    border-radius:4px;
-    cursor:pointer;
-    font-size:12px;
-    letter-spacing:0.5px;
-  }
-  button:hover{ filter:brightness(1.15); }
-  button:disabled{
-    opacity:0.4;
-    cursor:not-allowed;
-  }
-  button.secondary{
-    background:#2a2823;
-    color:var(--ink);
-    border-color:#45423a;
-  }
-  button.danger{
-    background:#3a1f1c;
-    color:#f0c9c3;
-    border-color:#7a3a33;
-  }
-  label.check{
-    display:flex;
-    align-items:center;
-    gap:6px;
-    font-size:12px;
-    color:var(--ink-dim);
-  }
-  .status{
-    font-size:12px;
-    color:var(--ink-dim);
-    margin-top:10px;
-    min-height:16px;
-  }
-  .status.live{ color:#e46a5c; }
-  .status.ready{ color:var(--accent); }
-  video{
-    width:100%;
-    border-radius:4px;
-    margin-top:12px;
-    border:1px solid var(--panel-line);
-    display:none;
-  }
-  .dl-row{
-    display:flex;
-    gap:10px;
-    align-items:center;
-    margin-top:8px;
-  }
-  a.dl{
-    color:var(--accent);
-    font-size:12px;
-  }
-  .hint{
-    font-size:11px;
-    color:var(--ink-dim);
-    margin-top:10px;
-    line-height:1.5;
-  }
+  canvas{display:block;margin:0 auto;border-radius:2px}
+  .panel{background:var(--surface);border:1px solid var(--border);border-radius:4px;padding:16px 24px 24px}
+  .panel h2{font:600 20px/24px var(--font-display);text-transform:uppercase;letter-spacing:.02em;margin:4px 0 16px}
+  table.rows{width:100%;border-collapse:collapse}
+  table.rows th{text-align:left;padding:4px 6px 8px;border-bottom:1px solid var(--border)}
+  table.rows td{padding:4px 6px}
+  table.rows td:first-child{white-space:nowrap}
+  table.rows input{width:100%;text-transform:uppercase;color:var(--accent)}
+  .controls{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:16px}
+  .controls.tight{margin-top:8px;gap:8px 16px}
+  label.check{display:flex;align-items:center;gap:8px;font-size:14px;line-height:20px;color:var(--text-muted)}
+  label.check .field{flex:1}
+  .status{font:500 13px/16px var(--font-mono);color:var(--text-muted);margin-top:16px;min-height:16px}
+  .status.live{color:var(--danger)}
+  .status.ready{color:var(--ok)}
+  video{width:100%;border-radius:4px;margin-top:16px;border:1px solid var(--border);display:none;background:#000}
+  .dl-row{display:flex;gap:12px;align-items:center;margin-top:8px;flex-wrap:wrap}
+  a.dl{color:var(--accent);font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase}
+  .hint{font-size:14px;line-height:20px;color:var(--text-muted);margin-top:16px;max-width:72ch}
+  .hint b{color:var(--text);font-weight:600}
+  .sub{margin-top:24px}
+  .sub .label{display:block;margin-bottom:4px}
+  .sub .hint{margin-top:0}
 </style>
 </head>
 <body>
-<a class="back-link" href="https://apps.upstage.systems/">&larr; Apps.Upstage.Systems</a>
-<div class="rig">
+<header class="app-header"><div class="wrap"><img src="assets/logos/solari-mark-on-dark.svg" alt=""><span class="title">Solari Board</span><a class="back" href="https://apps.upstage.systems/">All apps</a></div></header>
+<main class="wrap rig">
 
   <div class="board-frame">
     <div class="plate" id="plateName">Terminal Departures &middot; Solari S6</div>
     <canvas id="board"></canvas>
   </div>
 
-  <div class="panel">
+  <section class="panel">
     <h2>Appearance</h2>
     <div class="controls">
       <label class="check">Default text color
@@ -209,41 +84,45 @@
       <label class="check">Background color
         <input type="color" id="optBgColor" value="#141311">
       </label>
-      <label class="check" style="flex:1; min-width:220px;">Board name
-        <input type="text" id="optBoardName" value="Terminal Departures · Solari S6" style="flex:1; background:#111; border:1px solid #3a382f; color:inherit; font-family:var(--mono); font-size:12px; padding:6px 8px; border-radius:3px;">
+      <label class="check" style="flex:1; min-width:240px;">Board name
+        <input type="text" id="optBoardName" class="field" value="Terminal Departures · Solari S6">
       </label>
       <label class="check">Board name size
-        <input type="number" id="optPlateSize" min="8" max="28" step="1" value="10" style="width:56px; background:#111; border:1px solid #3a382f; color:inherit; font-family:var(--mono); font-size:12px; padding:5px 6px; border-radius:3px;">
+        <input type="number" id="optPlateSize" class="field" min="8" max="28" step="1" value="10" style="width:72px;">
       </label>
       <label class="check">Column label size
-        <input type="number" id="optHeaderSize" min="7" max="18" step="1" value="10" style="width:56px; background:#111; border:1px solid #3a382f; color:inherit; font-family:var(--mono); font-size:12px; padding:5px 6px; border-radius:3px;">
+        <input type="number" id="optHeaderSize" class="field" min="7" max="18" step="1" value="10" style="width:72px;">
       </label>
     </div>
 
-    <div style="margin-top:14px;">
-      <div class="hint" style="margin-top:0;">Column names — shown on the board header and above the data table below.</div>
-      <div class="controls" id="colNameControls" style="margin-top:8px;"></div>
-
-      <div class="hint" style="margin-top:10px;">Row colors — overrides the default text color for a specific row. Column colors — overrides it for a specific column. If both are set for a cell, row color wins.</div>
-      <div class="controls" id="rowColorControls" style="margin-top:8px;"></div>
-      <div class="controls" id="colColorControls" style="margin-top:2px;"></div>
+    <div class="sub">
+      <span class="label">Column names</span>
+      <div class="hint">Shown on the board header and above the data table below.</div>
+      <div class="controls tight" id="colNameControls"></div>
     </div>
-  </div>
 
-  <div class="panel">
-    <h2>Flight Data</h2>
+    <div class="sub">
+      <span class="label">Row and column colors</span>
+      <div class="hint">A row color overrides the default text color for that row, and a column color does the same for a column. If both are set for a cell, the row color wins.</div>
+      <div class="controls tight" id="rowColorControls"></div>
+      <div class="controls tight" id="colColorControls"></div>
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Flight data</h2>
     <table class="rows">
       <thead>
-        <tr><th style="width:8%">Move</th><th id="thColFlight" style="width:15%">Flight</th><th id="thColDest">Destination</th><th id="thColGate" style="width:11%">Gate</th><th id="thColDepart" style="width:13%">Depart</th></tr>
+        <tr><th class="label" style="width:9%">Move</th><th class="label" id="thColFlight" style="width:15%">Flight</th><th class="label" id="thColDest">Destination</th><th class="label" id="thColGate" style="width:11%">Gate</th><th class="label" id="thColDepart" style="width:13%">Depart</th></tr>
       </thead>
       <tbody id="rowInputs"></tbody>
     </table>
 
     <div class="controls">
-      <button id="btnPopulate">Populate Board (full cascade)</button>
-      <button id="btnUpdate" class="secondary">Apply Update (diff only)</button>
-      <button id="btnSample" class="secondary">Load Sample Data</button>
-      <button id="btnClear" class="danger">Clear Board</button>
+      <button id="btnPopulate" class="btn primary">Populate board</button>
+      <button id="btnUpdate" class="btn">Apply update</button>
+      <button id="btnSample" class="btn">Load sample data</button>
+      <button id="btnClear" class="btn danger">Clear board</button>
     </div>
 
     <div class="controls">
@@ -256,18 +135,17 @@
     <video id="preview" controls></video>
     <div class="dl-row" id="dlRow" style="display:none;">
       <a class="dl" id="dlLink" download="solari-clip.webm">Download .webm</a>
-      <span class="hint" style="margin:0;">If the download link doesn't trigger, right-click the video above and choose "Save video as".</span>
+      <span class="hint" style="margin:0;">If the download link doesn't start, right-click the video above and choose Save video as.</span>
     </div>
 
     <div class="hint">
-      Workflow: fill in rows, click <b>Populate Board</b> to record the establishing clip (blank &rarr; full board).
-      Then change whichever fields you like and click <b>Apply Update</b> to record a second clip that only flips the
-      changed characters &mdash; use that as your "board update" video. Recording is on by default; export is a
-      browser-native .webm file.
+      <b>Populate board</b> records the establishing clip, a full cascade from blank to your data.
+      Then change any fields and use <b>Apply update</b> to record a second clip that flips only the
+      changed characters. Recording is on by default, and the export is a browser-native .webm file.
     </div>
-  </div>
+  </section>
 
-</div>
+</main>
 
 <script>
 (function(){
@@ -280,7 +158,12 @@
   ];
   const ROW_COUNT = 8;
   const ROW_WIDTH = COLS.reduce((s,c)=>s+c.width,0); // 30
-  const CHARSET = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ"; // space first = "blank" flap
+  const CHARSET = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-:/'&"; // space first = "blank" flap
+  // Upper-case, drop accents (SÃO PAULO -> SAO PAULO) and blank out anything the flaps don't carry.
+  function toFlapText(s){
+    return (s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+      .split('').map(ch => CHARSET.indexOf(ch)===-1 ? ' ' : ch).join('');
+  }
 
   // ---------- Color helpers ----------
   function hexToRgb(hex){
@@ -332,16 +215,9 @@
     settings.headerFontSize = headerSize;
 
     const root = document.documentElement.style;
-    root.setProperty('--amber', text);
-    root.setProperty('--accent', text);
-    root.setProperty('--ink', text);
-    root.setProperty('--ink-dim', withAlpha(text,0.6));
-    root.setProperty('--housing', shade(bg,6));
-    root.setProperty('--housing-dark', shade(bg,-6));
-    root.setProperty('--panel', shade(bg,4));
-    root.setProperty('--panel-line', shade(bg,18));
-    root.setProperty('--flap-edge', shade(bg,22));
-    root.setProperty('--accent-dim', shade(bg,12));
+    root.setProperty('--board-plate', withAlpha(text,0.6));
+    root.setProperty('--board-frame-top', shade(bg,5));
+    root.setProperty('--board-frame-bottom', bg);
 
     settings.textColor = text;
     settings.bgColor = bg;
@@ -371,11 +247,11 @@
     const moveTd = document.createElement('td');
     moveTd.style.whiteSpace='nowrap';
     const upBtn = document.createElement('button');
-    upBtn.type='button'; upBtn.className='secondary'; upBtn.textContent='▲';
-    upBtn.style.padding='3px 7px'; upBtn.style.fontSize='10px'; upBtn.style.marginRight='3px';
+    upBtn.type='button'; upBtn.className='btn sm'; upBtn.textContent='▲';
+    upBtn.setAttribute('aria-label','Move row '+(r+1)+' up'); upBtn.style.marginRight='4px';
     const downBtn = document.createElement('button');
-    downBtn.type='button'; downBtn.className='secondary'; downBtn.textContent='▼';
-    downBtn.style.padding='3px 7px'; downBtn.style.fontSize='10px';
+    downBtn.type='button'; downBtn.className='btn sm'; downBtn.textContent='▼';
+    downBtn.setAttribute('aria-label','Move row '+(r+1)+' down');
     upBtn.addEventListener('click', ()=>moveRow(r,-1));
     downBtn.addEventListener('click', ()=>moveRow(r,1));
     moveTd.appendChild(upBtn);
@@ -388,6 +264,7 @@
       const inp = document.createElement('input');
       inp.maxLength = c.width;
       inp.placeholder = c.label;
+      inp.className = 'field';
       td.appendChild(inp);
       tr.appendChild(td);
       rowInputs[c.key]=inp;
@@ -428,7 +305,8 @@
     inp.type='text';
     inp.value = c.label;
     inp.maxLength = 14;
-    inp.style.cssText = 'width:120px; background:#111; border:1px solid #3a382f; color:inherit; font-family:var(--mono); font-size:12px; padding:5px 6px; border-radius:3px; text-transform:uppercase;';
+    inp.className = 'field';
+    inp.style.cssText = 'width:140px; text-transform:uppercase;';
     wrap.appendChild(document.createTextNode('Col '+(ci+1)+' '));
     wrap.appendChild(inp);
     colNameHost.appendChild(wrap);
@@ -489,7 +367,7 @@
   function targetStringsFromInputs(){
     return inputs.map(row=>{
       return COLS.map(c=>{
-        let v = (row[c.key].value || '').toUpperCase();
+        let v = toFlapText(row[c.key].value);
         v = v.slice(0,c.width).padEnd(c.width,' ');
         return v;
       }).join('');
@@ -649,7 +527,7 @@
 
   // ---------- Draw ----------
   function drawHeader(){
-    ctx.font = settings.headerFontSize + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--mono');
+    ctx.font = settings.headerFontSize + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--board-font');
     ctx.textBaseline='middle';
     COLS.forEach((c,ci)=>{
       const x = colStartX[ci];

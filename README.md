@@ -5,7 +5,7 @@ Manage flight data, watch it flip in with authentic mechanical clack audio
 (sampled from a real split-flap recording), and export the animation as a
 downloadable video clip.
 
-**[Live demo](#)** — replace with your GitHub Pages URL once published (e.g. `https://yourusername.github.io/solari-board/`)
+**[Open it](https://apps.upstage.systems/solari-board/)** · part of the Upstage Systems apps at [apps.upstage.systems](https://apps.upstage.systems/)
 
 ## Features
 
@@ -14,6 +14,7 @@ downloadable video clip.
 - Two animation modes:
   - **Populate Board** — full cascading flip from blank to your data (the "establishing" clip)
   - **Apply Update** — only the fields that changed flip, everything else holds (the "board update" clip)
+- Board text takes letters, digits and `. - : / ' &`; accents are dropped (SÃO PAULO shows as SAO PAULO)
 - Real mechanical clack audio, sampled from an actual split-flap display recording, embedded directly in the page
 - One-click recording: captures the canvas + audio to a downloadable `.webm` video
 - Fully customizable appearance:
@@ -25,7 +26,8 @@ downloadable video clip.
 ## Usage
 
 Just open `index.html` in a browser — no build step, no server, no dependencies.
-Everything (including the audio samples) is embedded in the single HTML file.
+The board, its code and the audio samples are all in `index.html`. The `assets/` folder holds the
+Upstage Systems fonts, logo and stylesheet; keep it beside `index.html` when you copy the app.
 
 1. Fill in the 8 rows, or click **Load Sample Data**.
 2. Click **Populate Board** to record the opening cascade.
@@ -34,6 +36,12 @@ Everything (including the audio samples) is embedded in the single HTML file.
 
 `.webm` is what browsers can record natively. If you need `.mp4` for your editing
 pipeline: `ffmpeg -i clip.webm clip.mp4`
+
+## Look
+
+The console uses the Upstage Systems dark theme (Oswald, Inter and IBM Plex Mono, amber accent),
+the same tokens as the other apps at apps.upstage.systems. The Appearance panel changes only the
+board itself, so the console keeps its look whatever colors a show uses.
 
 ## Tech notes
 
