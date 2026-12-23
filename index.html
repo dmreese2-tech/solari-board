@@ -8,6 +8,7 @@
 <meta name="theme-color" content="#0B0E11">
 <link rel="icon" type="image/svg+xml" href="assets/logos/favicon.svg">
 <link rel="stylesheet" href="assets/app.css">
+<link rel="stylesheet" href="site/chrome.css">
 <style>
   :root{
     /* Board look only. The Appearance panel changes these; the console stays in Upstage colors. */
@@ -16,13 +17,7 @@
     --board-plate:rgba(255,181,69,0.6);
     --board-font:'Courier New', ui-monospace, monospace;
   }
-  .wrap{max-width:1040px;margin:0 auto;padding:0 24px}
-  header.app-header{background:var(--bg-raised);border-bottom:1px solid var(--border)}
-  header.app-header .wrap{display:flex;align-items:center;min-height:72px;gap:12px}
-  header.app-header img{width:56px;height:auto;display:block}
-  header.app-header .title{font-size:20px;line-height:24px}
-  header.app-header a.back{margin-left:auto;color:var(--text-muted);text-decoration:none;font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;min-height:44px;display:inline-flex;align-items:center}
-  header.app-header a.back:hover{color:var(--accent)}
+  .wrap{max-width:1200px;margin:0 auto;padding:0 24px}
   .rig{display:flex;flex-direction:column;gap:24px;padding-top:24px;padding-bottom:48px}
   .board-frame{
     background:linear-gradient(180deg,var(--board-frame-top),var(--board-frame-bottom));
@@ -64,10 +59,20 @@
   .sub{margin-top:24px}
   .sub .label{display:block;margin-bottom:4px}
   .sub .hint{margin-top:0}
+  /* Page intro, same pattern as the Cue Flash page */
+  .app-intro{display:flex;align-items:center;justify-content:space-between;gap:48px;padding-top:48px;padding-bottom:8px}
+  .app-intro .eyebrow{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
+  .app-intro h1{font-family:var(--font-display);font-weight:600;text-transform:uppercase;letter-spacing:.02em;font-size:56px;line-height:60px;margin:12px 0 16px}
+  .app-intro .lead{margin:0;font-size:18px;line-height:28px;color:var(--text-muted);max-width:60ch}
+  .app-intro .intro-art{flex:none;width:240px;aspect-ratio:4/3;background:var(--bg-raised);border:1px solid var(--border);border-radius:4px;display:flex;align-items:center;justify-content:center}
+  .app-intro .intro-art img{width:52%;height:auto}
+  .uc-footer{margin-top:48px}
+  @media (max-width:700px){.app-intro{padding-top:32px}.app-intro .intro-art{display:none}.app-intro h1{font-size:40px;line-height:44px}}
 </style>
 </head>
 <body>
-<header class="app-header"><div class="wrap"><img src="assets/logos/solari-mark-on-dark.svg" alt=""><span class="title">Solari Board</span><a class="back" href="https://apps.upstage.systems/">All apps</a></div></header>
+<header class="uc-header"><div class="uc-wrap"><a class="uc-logo" href="https://upstage.systems/" aria-label="Upstage Systems home"><img src="site/lockup-horizontal-on-dark.svg" alt="Upstage Systems" width="180" height="51"></a><nav class="uc-nav" aria-label="Main"><a href="https://upstage.systems/#recent">Recent</a><a href="https://upstage.systems/#earlier">Earlier</a><a href="https://apps.upstage.systems/" aria-current="page">Apps</a></nav></div></header>
+<section class="uc-wrap app-intro"><div><div class="eyebrow">Video · Split-flap board</div><h1>Solari Board</h1><p class="lead">A split-flap departures board that flips to your own data. Set the look, fill in the rows, and record each change as a video clip for the screen.</p></div><div class="intro-art"><img src="assets/logos/solari-mark-on-dark.svg" alt="Solari Board mark"></div></section>
 <main class="wrap rig">
 
   <div class="board-frame">
@@ -146,6 +151,7 @@
   </section>
 
 </main>
+<footer class="uc-footer"><div class="uc-wrap"><img src="site/mark-on-dark.svg" alt=""><div class="uc-name">Douglas Reese</div></div></footer>
 
 <script>
 (function(){
