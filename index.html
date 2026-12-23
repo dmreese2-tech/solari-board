@@ -74,7 +74,7 @@
   .live canvas{display:block;margin:0;border-radius:0}
   .live-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font:500 13px/16px var(--font-mono);color:#d7dbe0;background:rgba(0,0,0,.7);border:1px solid #2A323C;padding:8px 12px;border-radius:4px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
   .live-hint.show{opacity:1}
-  body.is-live{overflow:hidden}
+  body.is-live,html.is-live{overflow:hidden}
   /* Page intro, same pattern as the Cue Flash page */
   .app-intro{display:flex;align-items:center;justify-content:space-between;gap:48px;padding-top:48px;padding-bottom:8px}
   .app-intro .eyebrow{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
@@ -948,6 +948,7 @@
     if(liveTarget) return;
     liveEl.hidden = false;
     document.body.classList.add('is-live');
+    document.documentElement.classList.add('is-live');
     liveTarget = {canvas:liveCanvas, ctx:liveCtx, L:null};
     sizeLive();
     showLiveHint();
@@ -960,6 +961,7 @@
     liveTarget = null;
     liveEl.hidden = true;
     document.body.classList.remove('is-live');
+    document.documentElement.classList.remove('is-live');
     if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
     renderStatic();
   }
