@@ -59,6 +59,22 @@
   .sub{margin-top:24px}
   .sub .label{display:block;margin-bottom:4px}
   .sub .hint{margin-top:0}
+  /* Cues */
+  .cue{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px 0;border-bottom:1px solid var(--border)}
+  .cue .field{flex:1;min-width:160px}
+  .cue-num{font:600 18px/24px var(--font-display);color:var(--text-muted);width:20px;text-align:center}
+  .cue.active .cue-num{color:var(--accent)}
+  .cue.active .field{border-color:var(--accent)}
+  table.keys{border-collapse:collapse;margin-top:8px;font-size:14px;line-height:20px}
+  table.keys td{padding:4px 16px 4px 0;color:var(--text-muted)}
+  kbd{font:500 12px/16px var(--font-mono);color:var(--text);background:var(--bg);border:1px solid var(--border-strong);border-radius:4px;padding:1px 6px}
+  /* Live mode */
+  .live{position:fixed;inset:0;z-index:1000;background:#000;cursor:none}
+  .live[hidden]{display:none}
+  .live canvas{display:block;margin:0;border-radius:0}
+  .live-hint{position:absolute;left:50%;bottom:24px;transform:translateX(-50%);font:500 13px/16px var(--font-mono);color:#d7dbe0;background:rgba(0,0,0,.7);border:1px solid #2A323C;padding:8px 12px;border-radius:4px;opacity:0;transition:opacity .4s;pointer-events:none;white-space:nowrap}
+  .live-hint.show{opacity:1}
+  body.is-live{overflow:hidden}
   /* Page intro, same pattern as the Cue Flash page */
   .app-intro{display:flex;align-items:center;justify-content:space-between;gap:48px;padding-top:48px;padding-bottom:8px}
   .app-intro .eyebrow{font:500 12px/16px var(--font-display);letter-spacing:.12em;text-transform:uppercase;color:var(--text-muted)}
@@ -81,6 +97,21 @@
   </div>
 
   <section class="panel">
+    <h2>Show</h2>
+    <div class="controls" style="margin-top:0">
+      <button id="btnLive" class="btn primary">Start live mode</button>
+      <button id="btnSaveShow" class="btn">Save show file</button>
+      <button id="btnOpenShow" class="btn">Open show file</button>
+      <input type="file" id="fileShow" accept=".json,application/json" hidden>
+    </div>
+    <div class="status" id="showStatus"></div>
+    <div class="hint">
+      A show file keeps the flights, cues, colors, column names and video settings for one show, so you can
+      open it again on any computer. This browser also keeps your latest work between visits.
+    </div>
+  </section>
+
+  <section class="panel">
     <h2>Appearance</h2>
     <div class="controls">
       <label class="check">Default text color
@@ -99,6 +130,15 @@
         <input type="number" id="optHeaderSize" class="field" min="7" max="18" step="1" value="10" style="width:72px;">
       </label>
     </div>
+    <div class="controls">
+      <label class="check">Rows
+        <select id="optRowCount" class="field"></select>
+      </label>
+      <label class="check"><input type="checkbox" id="chkStatusCol" checked> Status column</label>
+      <label class="check"><input type="checkbox" id="chkStatusColors" checked> Color the status words</label>
+    </div>
+    <div class="hint">With status colors on, ON TIME, BOARDING and GATE OPEN show green, LAST CALL shows amber,
+      DELAYED and CANCELLED show red, and DEPARTED shows grey. A row color still wins.</div>
 
     <div class="sub">
       <span class="label">Column names</span>
@@ -117,11 +157,13 @@
   <section class="panel">
     <h2>Flight data</h2>
     <table class="rows">
-      <thead>
-        <tr><th class="label" style="width:9%">Move</th><th class="label" id="thColFlight" style="width:15%">Flight</th><th class="label" id="thColDest">Destination</th><th class="label" id="thColGate" style="width:11%">Gate</th><th class="label" id="thColDepart" style="width:13%">Depart</th></tr>
-      </thead>
+      <thead><tr id="rowHead"></tr></thead>
       <tbody id="rowInputs"></tbody>
     </table>
+    <datalist id="statusWords">
+      <option value="ON TIME"><option value="BOARDING"><option value="GATE OPEN"><option value="LAST CALL">
+      <option value="DELAYED"><option value="DEPARTED"><option value="CANCELLED">
+    </datalist>
 
     <div class="controls">
       <button id="btnPopulate" class="btn primary">Populate board</button>
@@ -133,6 +175,14 @@
     <div class="controls">
       <label class="check"><input type="checkbox" id="chkRecord" checked> Record next action to video</label>
       <label class="check"><input type="checkbox" id="chkSound" checked> Mechanical sound</label>
+      <label class="check"><input type="checkbox" id="chkPlateInVideo" checked> Board name in video and live mode</label>
+      <label class="check">Video size
+        <select id="optExportSize" class="field">
+          <option value="1280x720">1280 × 720 (720p)</option>
+          <option value="1920x1080" selected>1920 × 1080 (1080p)</option>
+          <option value="3840x2160">3840 × 2160 (4K)</option>
+        </select>
+      </label>
     </div>
 
     <div class="status" id="status">Ready. Board is blank.</div>
@@ -146,30 +196,76 @@
     <div class="hint">
       <b>Populate board</b> records the establishing clip, a full cascade from blank to your data.
       Then change any fields and use <b>Apply update</b> to record a second clip that flips only the
-      changed characters. Recording is on by default, and the export is a browser-native .webm file.
+      changed characters. Recording is on by default. The export is a browser-native .webm file in a
+      full 16:9 frame at the video size you pick, ready for a projector or TV. 4K files are large,
+      so 1080p is the default.
+    </div>
+  </section>
+
+  <section class="panel">
+    <h2>Cues</h2>
+    <div class="hint" style="margin-top:0">A cue is a saved set of flights. Going to a cue flips only what changed,
+      like Apply update. Cues 1 to 9 also have number keys, so a Stream Deck or Companion hotkey can fire them.</div>
+    <div id="cueList"></div>
+    <div class="controls">
+      <button id="btnAddCue" class="btn">Save table as new cue</button>
+    </div>
+
+    <div class="sub">
+      <span class="label">Live mode and hotkeys</span>
+      <div class="hint">Live mode fills the screen with the board for a projector or TV. Live mode doesn't record clips.
+        These keys work in live mode, and on this page whenever you're not typing in a box.</div>
+      <table class="keys">
+        <tr><td><kbd>1</kbd> to <kbd>9</kbd></td><td>Go to that cue</td></tr>
+        <tr><td><kbd>N</kbd> or <kbd>→</kbd></td><td>Next cue</td></tr>
+        <tr><td><kbd>B</kbd> or <kbd>←</kbd></td><td>Previous cue</td></tr>
+        <tr><td><kbd>P</kbd></td><td>Populate board from the table</td></tr>
+        <tr><td><kbd>U</kbd></td><td>Apply update from the table</td></tr>
+        <tr><td><kbd>0</kbd></td><td>Flip the board to blank</td></tr>
+        <tr><td><kbd>L</kbd></td><td>Start or stop live mode</td></tr>
+        <tr><td><kbd>Esc</kbd></td><td>Leave live mode</td></tr>
+      </table>
+      <div class="hint">In Companion, use a hotkey action (for example through the Vicreo Listener module) or a
+        Stream Deck Hotkey action aimed at the computer that runs the board, with the board's browser window in front.</div>
     </div>
   </section>
 
 </main>
+<div class="live" id="live" hidden>
+  <canvas id="liveCanvas"></canvas>
+  <div class="live-hint" id="liveHint">Live · 1–9 cues · N next · B back · P populate · U update · 0 blank · Esc leave</div>
+</div>
 <footer class="uc-footer"><div class="uc-wrap"><img src="site/mark-on-dark.svg" alt=""><div class="uc-name">Douglas Reese</div></div></footer>
 
 <script>
 (function(){
   // ---------- Column / board spec ----------
   const COLS = [
-    {key:'flight', label:'FLIGHT', width:6},
-    {key:'dest',   label:'DESTINATION', width:16},
-    {key:'gate',   label:'GATE', width:3},
-    {key:'depart', label:'DEPART', width:5},
+    {key:'flight', label:'FLIGHT', def:'FLIGHT', width:6},
+    {key:'dest',   label:'DESTINATION', def:'DESTINATION', width:16},
+    {key:'gate',   label:'GATE', def:'GATE', width:3},
+    {key:'depart', label:'DEPART', def:'DEPART', width:5},
+    {key:'status', label:'STATUS', def:'STATUS', width:9},
   ];
-  const ROW_COUNT = 8;
-  const ROW_WIDTH = COLS.reduce((s,c)=>s+c.width,0); // 30
+  const KEYS = COLS.map(c=>c.key);
+  const MIN_ROWS = 4, MAX_ROWS = 16;
+  const DEFAULT_NAME = 'Terminal Departures · Solari S6';
   const CHARSET = " 0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ.-:/'&"; // space first = "blank" flap
   // Upper-case, drop accents (SÃO PAULO -> SAO PAULO) and blank out anything the flaps don't carry.
   function toFlapText(s){
     return (s||'').toUpperCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'')
       .split('').map(ch => CHARSET.indexOf(ch)===-1 ? ' ' : ch).join('');
   }
+  // Status words get their own color when "Color the status words" is on.
+  const STATUS_COLORS = {
+    'ON TIME':'#6fd36a', 'BOARDING':'#6fd36a', 'GATE OPEN':'#6fd36a',
+    'LAST CALL':'#ffb545', 'FINAL CALL':'#ffb545',
+    'DELAYED':'#ff5a4e', 'CANCELLED':'#ff5a4e', 'CANCELED':'#ff5a4e',
+    'DEPARTED':'#8e9399'
+  };
+
+  const $ = id => document.getElementById(id);
+  const blankRow = () => ({flight:'', dest:'', gate:'', depart:'', status:''});
 
   // ---------- Color helpers ----------
   function hexToRgb(hex){
@@ -191,31 +287,47 @@
     const {r,g,b} = hexToRgb(hex);
     return 'rgba('+r+','+g+','+b+','+alpha+')';
   }
+  const isHex = v => typeof v==='string' && /^#[0-9a-f]{6}$/i.test(v);
 
+  // ---------- Show state ----------
   const settings = {
     textColor: '#ffb545',
     bgColor: '#141311',
     boardBg: '#141311',
     flapBg: '#101010',
-    rowColors: Array(ROW_COUNT).fill(null),   // null = inherit default text color
-    colColors: Array(COLS.length).fill(null),
-    headerFontSize: 10
+    rowColors: Array(MAX_ROWS).fill(null),   // null = inherit default text color
+    colColors: {flight:null, dest:null, gate:null, depart:null, status:null},
+    headerFontSize: 10,
+    rowCount: 8,
+    showStatus: true,
+    statusColors: true
   };
+  // The table's data. Always MAX_ROWS long, so making the board smaller never loses rows.
+  let rowsData = Array.from({length:MAX_ROWS}, blankRow);
+  let cues = [];          // [{name, rows:[...]}]
+  let activeCue = -1;     // index of the cue last sent to the board
 
-  function colorForCell(r, ci){
-    return settings.rowColors[r] || settings.colColors[ci] || settings.textColor;
+  function activeCols(){ return COLS.filter(c => c.key!=='status' || settings.showStatus); }
+
+  function colorForCell(r, key){
+    if(settings.rowColors[r]) return settings.rowColors[r];
+    if(key==='status' && settings.statusColors){
+      const c = STATUS_COLORS[boardStatus[r]];
+      if(c) return c;
+    }
+    return settings.colColors[key] || settings.textColor;
   }
-  function colorForColumnHeader(ci){
-    return settings.colColors[ci] || settings.textColor;
+  function colorForColumnHeader(key){
+    return settings.colColors[key] || settings.textColor;
   }
 
   function applyAppearance(){
-    const text = document.getElementById('optTextColor').value;
-    const bg = document.getElementById('optBgColor').value;
-    const name = document.getElementById('optBoardName').value.trim() || 'Terminal Departures · Solari S6';
-    const plateSize = parseFloat(document.getElementById('optPlateSize').value) || 10;
-    const headerSize = parseFloat(document.getElementById('optHeaderSize').value) || 10;
-    const plateEl = document.getElementById('plateName');
+    const text = $('optTextColor').value;
+    const bg = $('optBgColor').value;
+    const name = $('optBoardName').value.trim() || DEFAULT_NAME;
+    const plateSize = parseFloat($('optPlateSize').value) || 10;
+    const headerSize = parseFloat($('optHeaderSize').value) || 10;
+    const plateEl = $('plateName');
     plateEl.textContent = name;
     plateEl.style.fontSize = plateSize+'px';
     settings.headerFontSize = headerSize;
@@ -231,78 +343,108 @@
     settings.flapBg = shade(bg,-14);
 
     if(typeof renderStatic === 'function') renderStatic();
+    if(typeof saveLocal === 'function') saveLocal();
   }
 
   const SAMPLE = [
-    {flight:'AA 118', dest:'ROME', gate:'12', depart:'0940'},
-    {flight:'DL 220', dest:'ATLANTA', gate:'04', depart:'0955'},
-    {flight:'BA 292', dest:'LONDON', gate:'21', depart:'1010'},
-    {flight:'UA 815', dest:'CHICAGO', gate:'08', depart:'1025'},
-    {flight:'LH 441', dest:'FRANKFURT', gate:'17', depart:'1040'},
-    {flight:'AF 007', dest:'PARIS', gate:'19', depart:'1055'},
-    {flight:'QF 012', dest:'SYDNEY', gate:'22', depart:'1120'},
-    {flight:'EK 203', dest:'DUBAI', gate:'25', depart:'1140'},
+    {flight:'AA 118', dest:'ROME', gate:'12', depart:'0940', status:'BOARDING'},
+    {flight:'DL 220', dest:'ATLANTA', gate:'04', depart:'0955', status:'ON TIME'},
+    {flight:'BA 292', dest:'LONDON', gate:'21', depart:'1010', status:'ON TIME'},
+    {flight:'UA 815', dest:'CHICAGO', gate:'08', depart:'1025', status:'DELAYED'},
+    {flight:'LH 441', dest:'FRANKFURT', gate:'17', depart:'1040', status:'ON TIME'},
+    {flight:'AF 007', dest:'PARIS', gate:'19', depart:'1055', status:'GATE OPEN'},
+    {flight:'QF 012', dest:'SYDNEY', gate:'22', depart:'1120', status:'ON TIME'},
+    {flight:'EK 203', dest:'DUBAI', gate:'25', depart:'1140', status:'ON TIME'},
+    {flight:'JL 005', dest:'TOKYO', gate:'30', depart:'1155', status:'ON TIME'},
+    {flight:'AC 871', dest:'TORONTO', gate:'03', depart:'1210', status:'CANCELLED'},
+    {flight:'IB 626', dest:'MADRID', gate:'14', depart:'1225', status:'ON TIME'},
+    {flight:'KL 642', dest:'AMSTERDAM', gate:'11', depart:'1240', status:'ON TIME'},
+    {flight:'TK 004', dest:'ISTANBUL', gate:'27', depart:'1255', status:'DELAYED'},
+    {flight:'SQ 025', dest:'SINGAPORE', gate:'31', depart:'1310', status:'ON TIME'},
+    {flight:'LA 533', dest:'SAO PAULO', gate:'09', depart:'1325', status:'ON TIME'},
+    {flight:'AS 1', dest:'SEATTLE', gate:'02', depart:'1340', status:'ON TIME'},
   ];
 
-  // ---------- Build input table ----------
-  const tbody = document.getElementById('rowInputs');
-  const inputs = [];
-  for(let r=0;r<ROW_COUNT;r++){
-    const tr = document.createElement('tr');
+  // ---------- Input table ----------
+  const tbody = $('rowInputs');
+  let inputs = []; // [row]{key: input}
 
-    const moveTd = document.createElement('td');
-    moveTd.style.whiteSpace='nowrap';
-    const upBtn = document.createElement('button');
-    upBtn.type='button'; upBtn.className='btn sm'; upBtn.textContent='▲';
-    upBtn.setAttribute('aria-label','Move row '+(r+1)+' up'); upBtn.style.marginRight='4px';
-    const downBtn = document.createElement('button');
-    downBtn.type='button'; downBtn.className='btn sm'; downBtn.textContent='▼';
-    downBtn.setAttribute('aria-label','Move row '+(r+1)+' down');
-    upBtn.addEventListener('click', ()=>moveRow(r,-1));
-    downBtn.addEventListener('click', ()=>moveRow(r,1));
-    moveTd.appendChild(upBtn);
-    moveTd.appendChild(downBtn);
-    tr.appendChild(moveTd);
-
-    const rowInputs = {};
-    COLS.forEach(c=>{
-      const td = document.createElement('td');
-      const inp = document.createElement('input');
-      inp.maxLength = c.width;
-      inp.placeholder = c.label;
-      inp.className = 'field';
-      td.appendChild(inp);
-      tr.appendChild(td);
-      rowInputs[c.key]=inp;
-    });
-    tbody.appendChild(tr);
-    inputs.push(rowInputs);
-  }
-
-  function loadSample(){
-    SAMPLE.forEach((row,r)=>{
-      inputs[r].flight.value = row.flight;
-      inputs[r].dest.value = row.dest;
-      inputs[r].gate.value = row.gate;
-      inputs[r].depart.value = row.depart;
+  function titleCase(v){ return v.charAt(0)+v.slice(1).toLowerCase(); }
+  function buildTableHead(){
+    const tr = $('rowHead');
+    tr.innerHTML = '';
+    const th0 = document.createElement('th'); th0.className='label'; th0.style.width='9%'; th0.textContent='Move';
+    tr.appendChild(th0);
+    const widths = {flight:'14%', gate:'9%', depart:'11%', status:'15%'};
+    activeCols().forEach(c=>{
+      const th = document.createElement('th');
+      th.className='label';
+      if(widths[c.key]) th.style.width = widths[c.key];
+      th.textContent = titleCase(c.label);
+      tr.appendChild(th);
     });
   }
-  function clearInputs(){
-    inputs.forEach(row=>Object.values(row).forEach(i=>i.value=''));
+  function buildTable(){
+    buildTableHead();
+    tbody.innerHTML = '';
+    inputs = [];
+    for(let r=0;r<settings.rowCount;r++){
+      const tr = document.createElement('tr');
+      const moveTd = document.createElement('td');
+      const upBtn = document.createElement('button');
+      upBtn.type='button'; upBtn.className='btn sm'; upBtn.textContent='▲';
+      upBtn.setAttribute('aria-label','Move row '+(r+1)+' up'); upBtn.style.marginRight='4px';
+      const downBtn = document.createElement('button');
+      downBtn.type='button'; downBtn.className='btn sm'; downBtn.textContent='▼';
+      downBtn.setAttribute('aria-label','Move row '+(r+1)+' down');
+      upBtn.addEventListener('click', ()=>moveRow(r,-1));
+      downBtn.addEventListener('click', ()=>moveRow(r,1));
+      moveTd.appendChild(upBtn); moveTd.appendChild(downBtn);
+      tr.appendChild(moveTd);
+
+      const rowInputs = {};
+      activeCols().forEach(c=>{
+        const td = document.createElement('td');
+        const inp = document.createElement('input');
+        inp.maxLength = c.width;
+        inp.placeholder = c.label;
+        inp.className = 'field';
+        inp.value = rowsData[r][c.key] || '';
+        if(c.key==='status') inp.setAttribute('list','statusWords');
+        inp.addEventListener('input', ()=>{ rowsData[r][c.key] = inp.value; saveLocal(); });
+        td.appendChild(inp);
+        tr.appendChild(td);
+        rowInputs[c.key]=inp;
+      });
+      tbody.appendChild(tr);
+      inputs.push(rowInputs);
+    }
   }
+  function refreshInputs(){
+    inputs.forEach((row,r)=>Object.keys(row).forEach(k=>{ row[k].value = rowsData[r][k] || ''; }));
+  }
+  function setTableRows(rows){
+    rowsData = Array.from({length:MAX_ROWS}, (_,r)=>{
+      const src = (rows && rows[r]) || {};
+      const o = blankRow();
+      KEYS.forEach(k=>{ if(typeof src[k]==='string') o[k] = src[k].slice(0, COLS.find(c=>c.key===k).width); });
+      return o;
+    });
+    refreshInputs();
+  }
+  function loadSample(){ setTableRows(SAMPLE); saveLocal(); }
+  function clearInputs(){ setTableRows([]); saveLocal(); }
 
   function moveRow(index, dir){
     const target = index+dir;
-    if(target<0 || target>=ROW_COUNT) return;
-    COLS.forEach(c=>{
-      const a = inputs[index][c.key], b = inputs[target][c.key];
-      const tmp = a.value; a.value = b.value; b.value = tmp;
-    });
+    if(target<0 || target>=settings.rowCount) return;
+    const tmp = rowsData[index]; rowsData[index] = rowsData[target]; rowsData[target] = tmp;
+    refreshInputs();
+    saveLocal();
   }
 
-  // ---------- Column name controls ----------
-  const COL_TH_IDS = ['thColFlight','thColDest','thColGate','thColDepart'];
-  const colNameHost = document.getElementById('colNameControls');
+  // ---------- Column name and color controls ----------
+  const colNameInputs = {};
   COLS.forEach((c,ci)=>{
     const wrap = document.createElement('label');
     wrap.className = 'check';
@@ -315,19 +457,20 @@
     inp.style.cssText = 'width:140px; text-transform:uppercase;';
     wrap.appendChild(document.createTextNode('Col '+(ci+1)+' '));
     wrap.appendChild(inp);
-    colNameHost.appendChild(wrap);
+    $('colNameControls').appendChild(wrap);
+    colNameInputs[c.key] = inp;
     inp.addEventListener('input', ()=>{
-      const val = inp.value.trim().toUpperCase() || c.label;
-      c.label = val;
-      const th = document.getElementById(COL_TH_IDS[ci]);
-      if(th) th.textContent = val.charAt(0)+val.slice(1).toLowerCase();
+      c.label = inp.value.trim().toUpperCase() || c.def;
+      buildTableHead();
+      renderColColorLabels();
       renderStatic();
+      saveLocal();
     });
   });
 
-  // ---------- Row / column color controls ----------
-  const rowColorHost = document.getElementById('rowColorControls');
-  for(let r=0;r<ROW_COUNT;r++){
+  const rowColorHost = $('rowColorControls');
+  const rowColorUI = [];
+  for(let r=0;r<MAX_ROWS;r++){
     const wrap = document.createElement('label');
     wrap.className = 'check';
     wrap.style.gap = '4px';
@@ -343,87 +486,137 @@
       sw.disabled = !cb.checked;
       settings.rowColors[r] = cb.checked ? sw.value : null;
       renderStatic();
+      saveLocal();
     };
     cb.addEventListener('change', update);
     sw.addEventListener('input', update);
+    rowColorUI.push({wrap, cb, sw});
+  }
+  function showRowColorControls(){
+    rowColorUI.forEach((u,r)=>{ u.wrap.style.display = r<settings.rowCount ? '' : 'none'; });
   }
 
-  const colColorHost = document.getElementById('colColorControls');
-  COLS.forEach((c,ci)=>{
+  const colColorUI = {};
+  COLS.forEach(c=>{
     const wrap = document.createElement('label');
     wrap.className = 'check';
     wrap.style.gap = '4px';
     const cb = document.createElement('input');
-    cb.type='checkbox'; cb.id='colColorOn'+ci;
+    cb.type='checkbox'; cb.id='colColorOn'+c.key;
     const sw = document.createElement('input');
-    sw.type='color'; sw.id='colColorSwatch'+ci; sw.value='#ffb545'; sw.disabled=true;
+    sw.type='color'; sw.id='colColorSwatch'+c.key; sw.value='#ffb545'; sw.disabled=true;
+    const txt = document.createElement('span');
     wrap.appendChild(cb);
-    wrap.appendChild(document.createTextNode(c.label+' '));
+    wrap.appendChild(txt);
     wrap.appendChild(sw);
-    colColorHost.appendChild(wrap);
+    $('colColorControls').appendChild(wrap);
     const update = ()=>{
       sw.disabled = !cb.checked;
-      settings.colColors[ci] = cb.checked ? sw.value : null;
+      settings.colColors[c.key] = cb.checked ? sw.value : null;
       renderStatic();
+      saveLocal();
     };
     cb.addEventListener('change', update);
     sw.addEventListener('input', update);
+    colColorUI[c.key] = {wrap, cb, sw, txt};
   });
-
-  function targetStringsFromInputs(){
-    return inputs.map(row=>{
-      return COLS.map(c=>{
-        let v = toFlapText(row[c.key].value);
-        v = v.slice(0,c.width).padEnd(c.width,' ');
-        return v;
-      }).join('');
+  function renderColColorLabels(){
+    COLS.forEach(c=>{
+      const u = colColorUI[c.key];
+      u.txt.textContent = c.label+' ';
+      u.wrap.style.display = (c.key!=='status' || settings.showStatus) ? '' : 'none';
     });
+  }
+
+  for(let n=MIN_ROWS;n<=MAX_ROWS;n++){
+    const o = document.createElement('option'); o.value=n; o.textContent=n; $('optRowCount').appendChild(o);
+  }
+
+  function targetStringsFromRows(rows){
+    const cols = activeCols();
+    return Array.from({length:settings.rowCount}, (_,r)=>{
+      const row = (rows && rows[r]) || {};
+      return cols.map(c => toFlapText(row[c.key]).slice(0,c.width).padEnd(c.width,' ')).join('');
+    });
+  }
+  function statusFromRows(rows){
+    return Array.from({length:MAX_ROWS}, (_,r)=> toFlapText(((rows && rows[r]) || {}).status).trim());
   }
 
   // ---------- Canvas layout ----------
   const cellW=25, cellH=32, colGap=16, rowGap=6, marginX=26, marginY=16, headerH=26;
-  const colStartX = [];
-  { let x=marginX; COLS.forEach((c,i)=>{ colStartX.push(x); x += c.width*cellW + colGap; }); }
-  const boardWidth = colStartX[colStartX.length-1] + COLS[COLS.length-1].width*cellW - colGap + marginX;
-  const boardHeight = marginY*2 + headerH + ROW_COUNT*cellH + (ROW_COUNT-1)*rowGap;
+  let layoutCols = [];   // the columns on the board right now
+  let colStartX = [];
+  let rowWidth = 0;
+  let boardWidth = 0, boardHeight = 0;
+  let cellPos = [];      // [row][charIndex] = {x, y, key}
 
-  const canvas = document.getElementById('board');
+  const canvas = $('board');
   const dpr = Math.min(window.devicePixelRatio||1, 2);
-  canvas.style.width = boardWidth+'px';
-  canvas.style.height = boardHeight+'px';
-  canvas.width = boardWidth*dpr;
-  canvas.height = boardHeight*dpr;
   const ctx = canvas.getContext('2d');
-  ctx.scale(dpr,dpr);
-
-  // per-char x,y lookup
-  const cellPos = []; // [row][charIndex] = {x,y}
-  for(let r=0;r<ROW_COUNT;r++){
-    const rowPos = [];
-    let gi = 0;
-    COLS.forEach((c,ci)=>{
-      for(let k=0;k<c.width;k++){
-        rowPos.push({
-          x: colStartX[ci] + k*cellW,
-          y: marginY + headerH + r*(cellH+rowGap),
-          colIndex: ci
-        });
-        gi++;
-      }
-    });
-    rowPos.headerDrawn=false;
-    cellPos.push(rowPos);
+  let renderScale = 0;
+  // The board is drawn at screen size times renderScale. While recording or in live mode it is
+  // drawn at least as sharp as it appears in the frame, so the picture is never upscaled.
+  function setRenderScale(sc, force){
+    sc = Math.max(dpr, sc);
+    if(!force && Math.abs(sc-renderScale) < 0.01) return;
+    renderScale = sc;
+    canvas.width = Math.round(boardWidth*sc);
+    canvas.height = Math.round(boardHeight*sc);
+    ctx.setTransform(sc,0,0,sc,0,0);
   }
 
   // ---------- Board state ----------
-  // current: array of ROW_COUNT strings length ROW_WIDTH (all spaces initially)
-  let current = Array.from({length:ROW_COUNT},()=>' '.repeat(ROW_WIDTH));
+  // current: array of rowCount strings, rowWidth long, of what the board shows (or is flipping to)
+  let current = [];
   // cells[r][i] = { display: char, anim: null | {seq, stepDur, startDelay} }
-  let cells = current.map(rowStr => rowStr.split('').map(ch=>({display:ch, anim:null})));
+  let cells = [];
+  let boardStatus = Array(MAX_ROWS).fill(''); // status word per row, for status colors
 
   let animRunning=false;
   let animStartTime=0;
   let animEndAt=0; // ms timestamp (performance.now scale) when all flips finish
+
+  // What each column of each row shows, so a new layout can keep it.
+  function shownByKey(){
+    return current.map(str=>{
+      const o = {}; let i = 0;
+      layoutCols.forEach(c=>{ o[c.key] = str.slice(i, i+c.width); i += c.width; });
+      return o;
+    });
+  }
+
+  // Rebuilds the board for the current row count and columns, keeping what it shows.
+  function relayout(){
+    const keep = shownByKey();
+    layoutCols = activeCols();
+    colStartX = [];
+    let x = marginX;
+    layoutCols.forEach(c=>{ colStartX.push(x); x += c.width*cellW + colGap; });
+    rowWidth = layoutCols.reduce((s,c)=>s+c.width,0);
+    const last = layoutCols[layoutCols.length-1];
+    boardWidth = colStartX[colStartX.length-1] + last.width*cellW + marginX;
+    boardHeight = marginY*2 + headerH + settings.rowCount*cellH + (settings.rowCount-1)*rowGap;
+    canvas.style.width = boardWidth+'px';
+    canvas.style.height = boardHeight+'px';
+    setRenderScale(renderScale || dpr, true);
+
+    cellPos = [];
+    for(let r=0;r<settings.rowCount;r++){
+      const rowPos = [];
+      layoutCols.forEach((c,ci)=>{
+        for(let k=0;k<c.width;k++){
+          rowPos.push({ x: colStartX[ci] + k*cellW, y: marginY + headerH + r*(cellH+rowGap), key: c.key });
+        }
+      });
+      cellPos.push(rowPos);
+    }
+
+    current = Array.from({length:settings.rowCount}, (_,r)=>
+      layoutCols.map(c => ((keep[r] && keep[r][c.key]) || '').padEnd(c.width,' ').slice(0,c.width)).join(''));
+    cells = current.map(rowStr => rowStr.split('').map(ch=>({display:ch, anim:null})));
+    if(liveTarget) sizeLive();
+  }
 
   function charDistanceSeq(fromCh,toCh){
     const fi = CHARSET.indexOf(fromCh)===-1?0:CHARSET.indexOf(fromCh);
@@ -438,11 +631,11 @@
     return seq; // seq.length-1 === dist
   }
 
-  function scheduleTransition(targetStrings, mode){
-    // mode: 'cascade' (all cells, stagger by row) or 'diff' (only changed cells, stagger by order)
+  function scheduleTransition(targetStrings){
+    // Only the cells that change flip; from a blank board that is a full cascade.
     const changed = [];
-    for(let r=0;r<ROW_COUNT;r++){
-      for(let i=0;i<ROW_WIDTH;i++){
+    for(let r=0;r<settings.rowCount;r++){
+      for(let i=0;i<rowWidth;i++){
         const from = cells[r][i].display;
         const to = targetStrings[r][i];
         if(from!==to){
@@ -532,14 +725,16 @@
   }
 
   // ---------- Draw ----------
+  function boardFont(){ return getComputedStyle(document.documentElement).getPropertyValue('--board-font'); }
   function drawHeader(){
-    ctx.font = settings.headerFontSize + 'px ' + getComputedStyle(document.documentElement).getPropertyValue('--board-font');
+    ctx.font = settings.headerFontSize + 'px ' + boardFont();
     ctx.textBaseline='middle';
-    COLS.forEach((c,ci)=>{
+    ctx.textAlign='left';
+    layoutCols.forEach((c,ci)=>{
       const x = colStartX[ci];
       ctx.save();
       ctx.letterSpacing = '1px';
-      ctx.fillStyle = withAlpha(colorForColumnHeader(ci), 0.55);
+      ctx.fillStyle = withAlpha(colorForColumnHeader(c.key), 0.55);
       ctx.fillText(c.label, x, marginY+headerH/2);
       ctx.restore();
     });
@@ -589,13 +784,12 @@
     ctx.fillStyle = settings.boardBg;
     ctx.fillRect(0,0,boardWidth,boardHeight);
     drawHeader();
-
     let anyActive=false;
-    for(let r=0;r<ROW_COUNT;r++){
-      for(let i=0;i<ROW_WIDTH;i++){
+    for(let r=0;r<settings.rowCount;r++){
+      for(let i=0;i<rowWidth;i++){
         const pos = cellPos[r][i];
         const cell = cells[r][i];
-        const color = colorForCell(r, pos.colIndex);
+        const color = colorForCell(r, pos.key);
         if(cell.anim){
           anyActive=true;
           const a = cell.anim;
@@ -626,19 +820,72 @@
         }
       }
     }
+    if(recTarget) composeFrame(recTarget);
+    if(liveTarget) composeFrame(liveTarget);
     return anyActive;
   }
 
   function renderStatic(){ draw(performance.now()); }
-  renderStatic();
+
+  // ---------- Framing for video and live mode ----------
+  // Places the board, and the name plate if shown, centered in a w x h frame.
+  function computeLayout(w, h){
+    const withPlate = $('chkPlateInVideo').checked;
+    const plateSize = parseFloat($('optPlateSize').value) || 10;
+    const plateGap = 14;
+    const groupH = boardHeight + (withPlate ? plateSize + plateGap : 0); // in board units
+    const sc = Math.min((w*0.92)/boardWidth, (h*0.88)/groupH);
+    const bw = boardWidth*sc, bh = boardHeight*sc;
+    const top = (h - groupH*sc)/2;
+    return {w, h, sc, withPlate, plateSize,
+            bx:(w-bw)/2, by: top + (withPlate ? (plateSize+plateGap)*sc : 0), bw, bh, top};
+  }
+  function boardName(){ return $('optBoardName').value.trim() || DEFAULT_NAME; }
+  function composeFrame(t){
+    const L = t.L, c = t.ctx;
+    const g = c.createLinearGradient(0,0,0,L.h);
+    g.addColorStop(0, shade(settings.bgColor,5));
+    g.addColorStop(1, settings.bgColor);
+    c.fillStyle = g;
+    c.fillRect(0,0,L.w,L.h);
+    if(L.withPlate){
+      c.save();
+      c.fillStyle = withAlpha(settings.textColor,0.6);
+      c.font = (L.plateSize*L.sc)+'px '+boardFont();
+      c.letterSpacing = (4*L.sc)+'px';
+      c.textAlign = 'center';
+      c.textBaseline = 'middle';
+      // letter-spacing adds space after the last letter too; shift by half of it to stay centered
+      c.fillText(boardName().toUpperCase(), L.w/2 + 2*L.sc, L.top + (L.plateSize*L.sc)/2);
+      c.restore();
+    }
+    c.imageSmoothingEnabled = true;
+    c.imageSmoothingQuality = 'high';
+    c.drawImage(canvas, L.bx, L.by, L.bw, L.bh);
+  }
 
   // ---------- Recording ----------
   let mediaRecorder=null, chunks=[];
+  let recTarget = null; // {canvas, ctx, L} while a clip is recording
+  const recCanvas = document.createElement('canvas');
+  const recCtx = recCanvas.getContext('2d');
+
+  function exportSize(){
+    const [w,h] = $('optExportSize').value.split('x').map(Number);
+    return {w: w||1920, h: h||1080};
+  }
+
   function startRecording(){
     ensureAudio();
-    const canvasStream = canvas.captureStream(30);
+    const {w,h} = exportSize();
+    recCanvas.width = w;
+    recCanvas.height = h;
+    recTarget = {canvas:recCanvas, ctx:recCtx, L:computeLayout(w,h)};
+    setRenderScale(recTarget.L.sc);
+    renderStatic(); // draws the board at the new scale and the first video frame
+    const canvasStream = recCanvas.captureStream(30);
     const tracks = [...canvasStream.getVideoTracks()];
-    if(document.getElementById('chkSound').checked){
+    if($('chkSound').checked){
       tracks.push(...recordDest.stream.getAudioTracks());
     }
     const combined = new MediaStream(tracks);
@@ -646,26 +893,81 @@
     if(!MediaRecorder.isTypeSupported(mime)) mime='video/webm;codecs=vp8,opus';
     if(!MediaRecorder.isTypeSupported(mime)) mime='video/webm';
     chunks=[];
-    mediaRecorder = new MediaRecorder(combined,{mimeType:mime});
-    mediaRecorder.ondataavailable = e=>{ if(e.data.size>0) chunks.push(e.data); };
-    mediaRecorder.onstop = ()=>{
+    const px = w*h;
+    const bitrate = px >= 3840*2160 ? 40e6 : px >= 1920*1080 ? 12e6 : 6e6;
+    const rec = new MediaRecorder(combined,{mimeType:mime, videoBitsPerSecond:bitrate});
+    mediaRecorder = rec;
+    rec.ondataavailable = e=>{ if(e.data.size>0) chunks.push(e.data); };
+    rec.onstop = ()=>{
       const blob = new Blob(chunks,{type:'video/webm'});
       const url = URL.createObjectURL(blob);
-      const video = document.getElementById('preview');
+      const video = $('preview');
       video.src = url;
       video.style.display='block';
-      const dlLink = document.getElementById('dlLink');
+      const dlLink = $('dlLink');
       dlLink.href = url;
-      dlLink.download = 'solari-'+Date.now()+'.webm';
-      document.getElementById('dlRow').style.display='flex';
+      dlLink.download = 'solari-'+w+'x'+h+'-'+Date.now()+'.webm';
+      dlLink.textContent = 'Download .webm ('+w+' × '+h+')';
+      $('dlRow').style.display='flex';
     };
-    mediaRecorder.start();
+    rec.start();
   }
   function stopRecording(){
     if(mediaRecorder && mediaRecorder.state!=='inactive'){
+      if(recTarget) composeFrame(recTarget);
       mediaRecorder.stop();
     }
+    recTarget = null;
   }
+
+  // ---------- Live mode ----------
+  const liveEl = $('live');
+  const liveCanvas = $('liveCanvas');
+  const liveCtx = liveCanvas.getContext('2d');
+  let liveTarget = null;
+  let liveHintTimer = null;
+
+  function sizeLive(){
+    if(!liveTarget) return;
+    const w = Math.max(320, window.innerWidth), h = Math.max(240, window.innerHeight);
+    liveCanvas.style.width = w+'px';
+    liveCanvas.style.height = h+'px';
+    liveCanvas.width = Math.round(w*dpr);
+    liveCanvas.height = Math.round(h*dpr);
+    liveTarget.L = computeLayout(liveCanvas.width, liveCanvas.height);
+    setRenderScale(liveTarget.L.sc);
+    renderStatic();
+  }
+  function showLiveHint(){
+    const hint = $('liveHint');
+    hint.classList.add('show');
+    clearTimeout(liveHintTimer);
+    liveHintTimer = setTimeout(()=>hint.classList.remove('show'), 4000);
+  }
+  function enterLive(){
+    if(liveTarget) return;
+    liveEl.hidden = false;
+    document.body.classList.add('is-live');
+    liveTarget = {canvas:liveCanvas, ctx:liveCtx, L:null};
+    sizeLive();
+    showLiveHint();
+    if(liveEl.requestFullscreen && !document.fullscreenElement){
+      liveEl.requestFullscreen().catch(()=>{}); // stays as a full-window view if the browser says no
+    }
+  }
+  function exitLive(){
+    if(!liveTarget) return;
+    liveTarget = null;
+    liveEl.hidden = true;
+    document.body.classList.remove('is-live');
+    if(document.fullscreenElement && document.exitFullscreen) document.exitFullscreen().catch(()=>{});
+    renderStatic();
+  }
+  document.addEventListener('fullscreenchange', ()=>{
+    if(!document.fullscreenElement && liveTarget) exitLive();
+  });
+  window.addEventListener('resize', ()=>{ if(liveTarget) sizeLive(); });
+  liveEl.addEventListener('mousemove', showLiveHint);
 
   // ---------- Animation loop ----------
   function tick(now){
@@ -675,58 +977,296 @@
     } else {
       animRunning=false;
       setStatus('Ready.', 'ready');
-      if(document.getElementById('chkRecord').checked){
+      if(recTarget){
         setTimeout(stopRecording, 400);
       }
     }
   }
 
-  function runTransition(mode){
-    if(animRunning) return;
-    const targets = targetStringsFromInputs();
-    const {maxEnd, count} = scheduleTransition(targets, mode);
+  // Flips the board to the given rows. Returns false if the board was busy.
+  function runTransition(rows, label){
+    if(animRunning) return false;
+    const targets = targetStringsFromRows(rows);
+    const nextStatus = statusFromRows(rows);
+    const {maxEnd, count} = scheduleTransition(targets);
+    boardStatus = nextStatus;
     if(count===0){
+      renderStatic();
       setStatus('No changes to apply.', 'ready');
-      return;
+      return true;
     }
     const holdMs = 1400;
     animRunning = true;
     animStartTime = performance.now();
     animEndAt = animStartTime + maxEnd + holdMs;
-    setStatus((mode==='cascade' ? 'Populating board…' : 'Applying update…') + ' ('+count+' flaps)', 'live');
-    if(document.getElementById('chkRecord').checked){
+    setStatus(label + ' ('+count+' flaps)', 'live');
+    if($('chkRecord').checked && !liveTarget){
       startRecording();
     }
     requestAnimationFrame(tick);
+    return true;
   }
 
   function setStatus(msg,cls){
-    const el = document.getElementById('status');
+    const el = $('status');
     el.textContent = msg;
     el.className = 'status'+(cls?(' '+cls):'');
   }
+  function setShowStatus(msg,cls){
+    const el = $('showStatus');
+    el.textContent = msg;
+    el.className = 'status'+(cls?(' '+cls):'');
+  }
+  function busy(){
+    if(animRunning){ setStatus('Wait for the board to finish flipping.', 'live'); return true; }
+    return false;
+  }
+
+  // ---------- Cues ----------
+  function renderCues(){
+    const host = $('cueList');
+    host.innerHTML = '';
+    if(cues.length===0){
+      const p = document.createElement('div');
+      p.className = 'hint';
+      p.textContent = 'No cues yet. Fill in the table, then save it as a cue.';
+      host.appendChild(p);
+      return;
+    }
+    cues.forEach((cue,i)=>{
+      const row = document.createElement('div');
+      row.className = 'cue'+(i===activeCue ? ' active' : '');
+      const num = document.createElement('span');
+      num.className = 'cue-num';
+      num.textContent = i<9 ? String(i+1) : '·';
+      const name = document.createElement('input');
+      name.type = 'text'; name.className = 'field'; name.value = cue.name;
+      name.setAttribute('aria-label','Cue '+(i+1)+' name');
+      name.addEventListener('input', ()=>{ cue.name = name.value; saveLocal(); });
+      const mk = (txt, cls, fn, aria)=>{ const b=document.createElement('button'); b.type='button'; b.className='btn sm'+(cls?' '+cls:''); b.textContent=txt; if(aria) b.setAttribute('aria-label',aria); b.addEventListener('click', fn); return b; };
+      row.append(num, name,
+        mk('Go', 'primary', ()=>goCue(i)),
+        mk('Edit in table', '', ()=>{ setTableRows(cue.rows); saveLocal(); setStatus('Cue '+(i+1)+' is in the table. Use Update cue to keep changes.', 'ready'); }),
+        mk('Update cue', '', ()=>{ cue.rows = rowsData.map(r=>({...r})); saveLocal(); setStatus('Cue '+(i+1)+' updated from the table.', 'ready'); }),
+        mk('▲', '', ()=>moveCue(i,-1), 'Move cue '+(i+1)+' up'),
+        mk('▼', '', ()=>moveCue(i,1), 'Move cue '+(i+1)+' down'),
+        mk('Delete', 'danger', ()=>{ cues.splice(i,1); if(activeCue>=cues.length) activeCue=cues.length-1; renderCues(); saveLocal(); })
+      );
+      host.appendChild(row);
+    });
+  }
+  function moveCue(i, dir){
+    const j = i+dir;
+    if(j<0 || j>=cues.length) return;
+    [cues[i], cues[j]] = [cues[j], cues[i]];
+    if(activeCue===i) activeCue=j; else if(activeCue===j) activeCue=i;
+    renderCues(); saveLocal();
+  }
+  function goCue(i){
+    if(i<0 || i>=cues.length) return;
+    if(runTransition(cues[i].rows, 'Going to cue '+(i+1)+'…')){
+      activeCue = i;
+      renderCues();
+    }
+  }
+  function addCue(){
+    cues.push({name: 'Cue '+(cues.length+1), rows: rowsData.map(r=>({...r}))});
+    renderCues(); saveLocal();
+    setStatus('Saved the table as cue '+cues.length+'.', 'ready');
+  }
+
+  // ---------- Show file ----------
+  function serializeShow(){
+    return {
+      app: 'solari-board', version: 2,
+      appearance: {
+        textColor: $('optTextColor').value, bgColor: $('optBgColor').value,
+        boardName: $('optBoardName').value, plateSize: parseFloat($('optPlateSize').value)||10,
+        headerSize: parseFloat($('optHeaderSize').value)||10
+      },
+      rowCount: settings.rowCount,
+      statusColumn: settings.showStatus,
+      statusColors: settings.statusColors,
+      columns: Object.fromEntries(COLS.map(c=>[c.key, {label:c.label, color:settings.colColors[c.key]}])),
+      rowColors: settings.rowColors.slice(),
+      rows: rowsData.map(r=>({...r})),
+      cues: cues.map(c=>({name:c.name, rows:c.rows.map(r=>({...r}))})),
+      video: { size: $('optExportSize').value, boardName: $('chkPlateInVideo').checked,
+               sound: $('chkSound').checked, record: $('chkRecord').checked }
+    };
+  }
+  function applyShow(show){
+    if(!show || typeof show!=='object' || show.app!=='solari-board') throw new Error('This file is not a Solari board show file.');
+    const a = show.appearance || {};
+    if(isHex(a.textColor)) $('optTextColor').value = a.textColor;
+    if(isHex(a.bgColor)) $('optBgColor').value = a.bgColor;
+    if(typeof a.boardName==='string') $('optBoardName').value = a.boardName.slice(0,80);
+    if(a.plateSize) $('optPlateSize').value = Math.min(28, Math.max(8, +a.plateSize||10));
+    if(a.headerSize) $('optHeaderSize').value = Math.min(18, Math.max(7, +a.headerSize||10));
+    const n = parseInt(show.rowCount,10);
+    settings.rowCount = (n>=MIN_ROWS && n<=MAX_ROWS) ? n : 8;
+    settings.showStatus = show.statusColumn!==false;
+    settings.statusColors = show.statusColors!==false;
+    const cols = show.columns || {};
+    COLS.forEach(c=>{
+      const s = cols[c.key] || {};
+      c.label = (typeof s.label==='string' && s.label.trim()) ? s.label.trim().toUpperCase().slice(0,14) : c.def;
+      colNameInputs[c.key].value = c.label;
+      settings.colColors[c.key] = isHex(s.color) ? s.color : null;
+      const u = colColorUI[c.key];
+      u.cb.checked = !!settings.colColors[c.key]; u.sw.disabled = !u.cb.checked;
+      if(settings.colColors[c.key]) u.sw.value = settings.colColors[c.key];
+    });
+    for(let r=0;r<MAX_ROWS;r++){
+      const v = Array.isArray(show.rowColors) && isHex(show.rowColors[r]) ? show.rowColors[r] : null;
+      settings.rowColors[r] = v;
+      rowColorUI[r].cb.checked = !!v; rowColorUI[r].sw.disabled = !v;
+      if(v) rowColorUI[r].sw.value = v;
+    }
+    const cleanRows = rows => Array.from({length:MAX_ROWS}, (_,r)=>{
+      const src = (Array.isArray(rows) && rows[r]) || {};
+      const o = blankRow();
+      COLS.forEach(c=>{ if(typeof src[c.key]==='string') o[c.key] = src[c.key].slice(0,c.width); });
+      return o;
+    });
+    rowsData = cleanRows(show.rows);
+    cues = Array.isArray(show.cues) ? show.cues.slice(0,99).map((c,i)=>({
+      name: (c && typeof c.name==='string') ? c.name.slice(0,60) : 'Cue '+(i+1), rows: cleanRows(c && c.rows)})) : [];
+    activeCue = -1;
+    const v = show.video || {};
+    if(['1280x720','1920x1080','3840x2160'].includes(v.size)) $('optExportSize').value = v.size;
+    if(typeof v.boardName==='boolean') $('chkPlateInVideo').checked = v.boardName;
+    if(typeof v.sound==='boolean') $('chkSound').checked = v.sound;
+    if(typeof v.record==='boolean') $('chkRecord').checked = v.record;
+    syncLayoutControls();
+    rebuildForLayout();
+    applyAppearance();
+    renderCues();
+  }
+  function syncLayoutControls(){
+    $('optRowCount').value = String(settings.rowCount);
+    $('chkStatusCol').checked = settings.showStatus;
+    $('chkStatusColors').checked = settings.statusColors;
+  }
+  function rebuildForLayout(){
+    relayout();
+    buildTable();
+    showRowColorControls();
+    renderColColorLabels();
+    renderStatic();
+  }
+
+  const LOCAL_KEY = 'solari-board-show';
+  let saveTimer = null, restoring = false;
+  function saveLocal(){
+    if(restoring) return;
+    clearTimeout(saveTimer);
+    saveTimer = setTimeout(()=>{ try{ localStorage.setItem(LOCAL_KEY, JSON.stringify(serializeShow())); }catch(e){} }, 300);
+  }
+  function slug(s){ return (s||'show').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'') || 'show'; }
+  function saveShowFile(){
+    const blob = new Blob([JSON.stringify(serializeShow(), null, 2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = slug(boardName())+'.solari.json';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(()=>URL.revokeObjectURL(a.href), 5000);
+    setShowStatus('Saved '+a.download+'.', 'ready');
+  }
+  function openShowFile(file){
+    if(!file) return;
+    if(busy()) return;
+    const reader = new FileReader();
+    reader.onload = ()=>{
+      try{
+        restoring = true;
+        applyShow(JSON.parse(reader.result));
+        restoring = false;
+        saveLocal();
+        setShowStatus('Opened '+file.name+'. Use Populate board or a cue to put it on the board.', 'ready');
+      }catch(e){
+        restoring = false;
+        setShowStatus('Couldn\'t open '+file.name+': '+e.message, 'live');
+      }
+    };
+    reader.readAsText(file);
+  }
+
+  // ---------- Hotkeys (for Companion and Stream Deck) ----------
+  function typingIn(el){
+    if(!el) return false;
+    const tag = el.tagName;
+    return tag==='INPUT' || tag==='TEXTAREA' || tag==='SELECT' || el.isContentEditable;
+  }
+  document.addEventListener('keydown', e=>{
+    if(e.ctrlKey || e.metaKey || e.altKey) return;
+    if(!liveTarget && typingIn(document.activeElement)) return;
+    const k = e.key;
+    if(k>='1' && k<='9'){ goCue(parseInt(k,10)-1); }
+    else if(k==='0'){ runTransition([], 'Flipping to blank…'); activeCue=-1; renderCues(); }
+    else if(k==='n' || k==='N' || k==='ArrowRight'){ goCue(Math.min(cues.length-1, activeCue+1)); }
+    else if(k==='b' || k==='B' || k==='ArrowLeft'){ goCue(Math.max(0, activeCue-1)); }
+    else if(k==='p' || k==='P'){ runTransition(rowsData, 'Populating board…'); }
+    else if(k==='u' || k==='U'){ runTransition(rowsData, 'Applying update…'); }
+    else if(k==='l' || k==='L'){ liveTarget ? exitLive() : enterLive(); }
+    else if(k==='Escape' && liveTarget){ exitLive(); }
+    else return;
+    e.preventDefault();
+  });
 
   // ---------- Wire up controls ----------
-  document.getElementById('btnPopulate').addEventListener('click', ()=>runTransition('cascade'));
-  document.getElementById('btnUpdate').addEventListener('click', ()=>runTransition('diff'));
-  document.getElementById('btnSample').addEventListener('click', loadSample);
-  document.getElementById('btnClear').addEventListener('click', ()=>{
-    if(animRunning) return;
+  $('btnPopulate').addEventListener('click', ()=>runTransition(rowsData, 'Populating board…'));
+  $('btnUpdate').addEventListener('click', ()=>runTransition(rowsData, 'Applying update…'));
+  $('btnSample').addEventListener('click', loadSample);
+  $('btnClear').addEventListener('click', ()=>{
+    if(busy()) return;
     clearInputs();
-    current = Array.from({length:ROW_COUNT},()=>' '.repeat(ROW_WIDTH));
+    current = current.map(s=>' '.repeat(s.length));
     cells = current.map(rowStr => rowStr.split('').map(ch=>({display:ch, anim:null})));
+    boardStatus = Array(MAX_ROWS).fill('');
+    activeCue = -1; renderCues();
     renderStatic();
     setStatus('Board cleared.', 'ready');
   });
+  $('btnAddCue').addEventListener('click', addCue);
+  $('btnLive').addEventListener('click', enterLive);
+  $('btnSaveShow').addEventListener('click', saveShowFile);
+  $('btnOpenShow').addEventListener('click', ()=>$('fileShow').click());
+  $('fileShow').addEventListener('change', e=>{ openShowFile(e.target.files[0]); e.target.value=''; });
 
-  document.getElementById('optTextColor').addEventListener('input', applyAppearance);
-  document.getElementById('optBgColor').addEventListener('input', applyAppearance);
-  document.getElementById('optBoardName').addEventListener('input', applyAppearance);
-  document.getElementById('optPlateSize').addEventListener('input', applyAppearance);
-  document.getElementById('optHeaderSize').addEventListener('input', applyAppearance);
+  $('optRowCount').addEventListener('change', ()=>{
+    if(busy()){ syncLayoutControls(); return; }
+    settings.rowCount = parseInt($('optRowCount').value,10) || 8;
+    rebuildForLayout(); saveLocal();
+  });
+  $('chkStatusCol').addEventListener('change', ()=>{
+    if(busy()){ syncLayoutControls(); return; }
+    settings.showStatus = $('chkStatusCol').checked;
+    rebuildForLayout(); saveLocal();
+  });
+  $('chkStatusColors').addEventListener('change', ()=>{
+    settings.statusColors = $('chkStatusColors').checked;
+    renderStatic(); saveLocal();
+  });
+  ['optTextColor','optBgColor','optBoardName','optPlateSize','optHeaderSize'].forEach(id=>
+    $(id).addEventListener('input', applyAppearance));
+  $('chkPlateInVideo').addEventListener('change', ()=>{ if(liveTarget) sizeLive(); saveLocal(); });
+  ['optExportSize','chkSound','chkRecord'].forEach(id=>$(id).addEventListener('change', saveLocal));
 
-  loadSample();
-  applyAppearance();
+  // ---------- Start ----------
+  let restored = false;
+  try{
+    const saved = localStorage.getItem(LOCAL_KEY);
+    if(saved){ restoring = true; applyShow(JSON.parse(saved)); restored = true; }
+  }catch(e){ restored = false; }
+  restoring = false;
+  if(!restored){
+    syncLayoutControls();
+    rebuildForLayout();
+    setTableRows(SAMPLE);
+    applyAppearance();
+    renderCues();
+  }
 })();
 </script>
 </body>
